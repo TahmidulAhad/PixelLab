@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Lab — DDA • Bresenham • Midpoint Circle</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <h1>Pixel Lab</h1>
+    <p>DDA • Bresenham • Midpoint Circle — দিয়ে আর্ট বানাও, তুলনা করো, আর step-by-step শেখো</p>
+</header>
+
+<main>
+
+    <!-- Mode tabs -->
+    <div class="tabs">
+        <button class="tab-btn active" data-mode="create">Create (আর্ট)</button>
+        <button class="tab-btn" data-mode="compare">Compare (তুলনা)</button>
+        <button class="tab-btn" data-mode="error">Error Lens</button>
+        <button class="tab-btn" data-mode="learn">Learn (শেখো)</button>
+    </div>
+
+    <!-- ================= CREATE ================= -->
+    <section class="mode active" id="mode-create">
+        <div class="panel">
+            <h2>Create — আর্ট বানাও</h2>
+            <p class="hint">Pattern বেছে নাও, slider বদলাও — আর্টটা আবার আঁকা হবে। সব pixel আঁকে শুধু DDA, Bresenham আর Midpoint Circle।</p>
+
+            <div class="controls">
+                <div class="field">
+                    <label for="pattern-select">Pattern</label>
+                    <select id="pattern-select">
+                        <option value="mandala">মান্ডালা (Mandala)</option>
+                        <option value="spirograph">স্পাইরোগ্রাফ (Spirograph)</option>
+                        <option value="star">তারা (Star)</option>
+                        <option value="flower">ফুল (Flower)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="petals-range">পাপড়ি / সংখ্যা: <span class="val" id="petals-val">8</span></label>
+                    <input type="range" id="petals-range" min="3" max="16" value="8">
+                </div>
+                <div class="field">
+                    <label for="radius-range">Radius: <span class="val" id="radius-val">18</span></label>
+                    <input type="range" id="radius-range" min="5" max="20" value="18">
+                </div>
+                <div class="field">
+                    <label for="rotation-range">ঘোরানো (ডিগ্রি): <span class="val" id="rotation-val">0</span></label>
+                    <input type="range" id="rotation-range" min="0" max="360" value="0">
+                </div>
+                <div class="field">
+                    <label for="line-algo-select">লাইন আঁকবে</label>
+                    <select id="line-algo-select">
+                        <option value="bresenham">Bresenham Line</option>
+                        <option value="dda">DDA Line</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="circle-algo-select">বৃত্ত আঁকবে</label>
+                    <select id="circle-algo-select">
+                        <option value="bresenham">Bresenham Circle</option>
+                        <option value="midpoint">Midpoint Circle</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="canvas-wrap">
+                <canvas id="canvas-create" width="560" height="560"></canvas>
+            </div>
+            <div class="info" id="info-create"></div>
+        </div>
+    </section>
+
+    <!-- ================= COMPARE ================= -->
+    <section class="mode" id="mode-compare">
+        <div class="panel">
+            <h2>Compare — তুলনা করো</h2>
+            <p class="hint">একই লাইন বা বৃত্ত, দুইটা algorithm দিয়ে পাশাপাশি — আর তৃতীয় ছবিতে দুইটার মিল-অমিল।</p>
+
+            <div class="controls">
+                <div class="field">
+                    <label for="compare-shape">Shape</label>
+                    <select id="compare-shape">
+                        <option value="line">লাইন (Line)</option>
+                        <option value="circle">বৃত্ত (Circle)</option>
+                    </select>
+                </div>
+                <span id="compare-line-inputs">
+                    <span class="field"><label for="cx1">x1</label><input type="number" id="cx1" value="0"></span>
+                    <span class="field"><label for="cy1">y1</label><input type="number" id="cy1" value="0"></span>
+                    <span class="field"><label for="cx2">x2</label><input type="number" id="cx2" value="8"></span>
+                    <span class="field"><label for="cy2">y2</label><input type="number" id="cy2" value="3"></span>
+                </span>
+                <span id="compare-circle-inputs" style="display:none">
+                    <span class="field"><label for="compare-radius">Radius</label><input type="number" id="compare-radius" value="8" min="1" max="12"></span>
+                </span>
+                <button id="compare-draw">আঁকো (Draw)</button>
+            </div>
+
+            <div class="compare-row">
+                <div class="compare-box">
+                    <h3 id="compare-label-a">DDA</h3>
+                    <canvas id="compare-canvas-a" width="280" height="280"></canvas>
+                    <div class="count" id="compare-count-a"></div>
+                </div>
+                <div class="compare-box">
+                    <h3 id="compare-label-b">Bresenham</h3>
+                    <canvas id="compare-canvas-b" width="280" height="280"></canvas>
+                    <div class="count" id="compare-count-b"></div>
+                </div>
+                <div class="compare-box">
+                    <h3>মিল-অমিল (Overlap)</h3>
+                    <canvas id="compare-canvas-c" width="280" height="280"></canvas>
+                    <div class="count" id="compare-count-c"></div>
+                </div>
+            </div>
+            <div class="info" id="compare-note"></div>
+        </div>
+    </section>
+
+    <!-- ================= ERROR LENS ================= -->
+    <section class="mode" id="mode-error">
+        <div class="panel">
+            <h2>Error Lens — ভুলটা কোথায়?</h2>
+            <p class="hint">আসল গাণিতিক লাইন/বৃত্ত (ধূসর) থেকে algorithm-এর প্রতিটা pixel কতটা সরে গেছে, রঙ দিয়ে দেখো। সবুজ = প্রায় নিখুঁত, কমলা = একটু সরা, লাল = বেশি সরা।</p>
+
+            <div class="controls">
+                <div class="field">
+                    <label for="error-shape">Shape</label>
+                    <select id="error-shape">
+                        <option value="line">লাইন (Line)</option>
+                        <option value="circle">বৃত্ত (Circle)</option>
+                    </select>
+                </div>
+                <span id="error-line-inputs">
+                    <span class="field"><label for="ex1">x1</label><input type="number" id="ex1" value="0"></span>
+                    <span class="field"><label for="ey1">y1</label><input type="number" id="ey1" value="0"></span>
+                    <span class="field"><label for="ex2">x2</label><input type="number" id="ex2" value="8"></span>
+                    <span class="field"><label for="ey2">y2</label><input type="number" id="ey2" value="3"></span>
+                </span>
+                <span id="error-circle-inputs" style="display:none">
+                    <span class="field"><label for="error-radius">Radius</label><input type="number" id="error-radius" value="8" min="1" max="18"></span>
+                </span>
+                <div class="field">
+                    <label for="error-algo">Algorithm</label>
+                    <select id="error-algo">
+                        <option value="bresenham-line">Bresenham Line</option>
+                        <option value="dda-line">DDA Line</option>
+                        <option value="bresenham-circle">Bresenham Circle</option>
+                        <option value="midpoint-circle">Midpoint Circle</option>
+                    </select>
+                </div>
+                <button id="error-draw">দেখাও (Show)</button>
+            </div>
+
+            <div class="canvas-wrap">
+                <canvas id="canvas-error" width="560" height="560"></canvas>
+            </div>
+            <div class="legend">
+                <span><span class="dot" style="background:#16a34a"></span>ছোট ভুল (&lt; 0.35)</span>
+                <span><span class="dot" style="background:#ea580c"></span>মাঝারি ভুল (0.35 – 0.6)</span>
+                <span><span class="dot" style="background:#dc2626"></span>বড় ভুল (&gt; 0.6)</span>
+                <span><span class="dot" style="background:#9ca3af"></span>আসল লাইন / বৃত্ত</span>
+            </div>
+            <div class="info" id="error-stats"></div>
+            <div class="note" id="error-explain"></div>
+        </div>
+    </section>
+
+    <!-- ================= LEARN ================= -->
+    <section class="mode" id="mode-learn">
+        <div class="panel">
+            <h2>Learn — step-by-step শেখো</h2>
+            <p class="hint">Algorithm বেছে নাও, Play চাপো — দেখো একটা একটা করে pixel কীভাবে বসে, আর টেবিলে দেখো প্রতিটা step-এ decision parameter (p) কত ছিল।</p>
+
+            <div class="controls">
+                <div class="field">
+                    <label for="learn-algo">Algorithm</label>
+                    <select id="learn-algo">
+                        <option value="dda-line">DDA Line</option>
+                        <option value="bresenham-line">Bresenham Line</option>
+                        <option value="bresenham-circle">Bresenham Circle</option>
+                        <option value="midpoint-circle">Midpoint Circle</option>
+                    </select>
+                </div>
+                <span id="learn-line-inputs">
+                    <span class="field"><label for="lx1">x1</label><input type="number" id="lx1" value="0"></span>
+                    <span class="field"><label for="ly1">y1</label><input type="number" id="ly1" value="0"></span>
+                    <span class="field"><label for="lx2">x2</label><input type="number" id="lx2" value="8"></span>
+                    <span class="field"><label for="ly2">y2</label><input type="number" id="ly2" value="3"></span>
+                </span>
+                <span id="learn-circle-inputs" style="display:none">
+                    <span class="field"><label for="learn-radius">Radius</label><input type="number" id="learn-radius" value="8" min="1" max="18"></span>
+                </span>
+                <button id="learn-play">Play</button>
+                <button id="learn-pause" class="secondary" disabled>Pause</button>
+                <button id="learn-next" class="secondary">পরের Step →</button>
+                <button id="learn-reset" class="secondary">Reset</button>
+                <div class="field">
+                    <label for="learn-speed">গতি: <span class="val" id="learn-speed-val">700 ms</span></label>
+                    <input type="range" id="learn-speed" min="200" max="1500" step="100" value="700">
+                </div>
+            </div>
+
+            <div class="canvas-wrap">
+                <canvas id="canvas-learn" width="560" height="560"></canvas>
+            </div>
+            <div class="note" id="learn-note">Play চাপলে এখানে প্রতিটা step-এর সহজ ব্যাখ্যা আসবে।</div>
+
+            <div class="table-wrap">
+                <table id="learn-table">
+                    <thead>
+                        <tr><th>Step</th><th>x</th><th>y</th><th>p (decision parameter)</th><th>কী হলো</th></tr>
+                    </thead>
+                    <tbody id="learn-tbody">
+                        <tr><td colspan="5">এখনো কিছু আঁকা হয়নি — Play বা "পরের Step" চাপো।</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    Pixel Lab — Computer Graphics Lab Project • DDA • Bresenham • Midpoint Circle
+</footer>
+
+<script src="algorithms.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
