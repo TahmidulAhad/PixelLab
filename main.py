@@ -1,5 +1,5 @@
 # main.py
-# Pixel Lab — run it with:  python3 main.py
+# Pixel Lab — run it with:  python main.py
 # (first install matplotlib:  pip install -r requirements.txt)
 #
 # A simple text menu. Pick a mode (1-4), answer the questions,

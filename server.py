@@ -1,7 +1,7 @@
 # server.py
 # Pixel Lab — one command runs the whole project:
 #
-#     python3 server.py
+#     python server.py
 #
 # Then open http://localhost:5000 in a browser.
 #
@@ -253,7 +253,7 @@ def api_stroke():
 
 
 # ------------------------------------------------------------------
-# Run the server: python3 server.py
+# Run the server: python server.py
 # ------------------------------------------------------------------
 if __name__ == "__main__":
     print("Pixel Lab is running — open in a browser:")

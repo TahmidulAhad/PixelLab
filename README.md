@@ -20,13 +20,15 @@ Computer Graphics (CG) ল্যাবের একটাই প্রজেক�
    ```
 2. সার্ভার চালাও:
    ```
-   python3 server.py
+   python server.py
    ```
 3. ব্রাউজারে খোলো: **http://localhost:5000**
 
+> Windows-এ কমান্ডটা `python` (Linux/Mac-এ `python3`) — একই কাজ, শুধু নামটা আলাদা। Windows-এ `python3` লিখলে কাজ করবে না।
+
 সার্ভারটা Python-এ চলে (`server.py`) — সে `index.html` পেজটাও দেয়, আর `algorithms.py` / `art.py` চালিয়ে pixel-ও দেয়। ব্রাউজারে ৪টা মোড আছে — **Create, Compare, Error Lens, Learn** — প্রতিটা mode-ই আলাদা আলাদা algorithm দেখায়, সব Python সার্ভারের মাধ্যমে। সার্ভার বন্ধ থাকলেও পেজটা চলবে — তখন ব্রাউজারের ভেতরের JavaScript মিরর (`algorithms.js` + `art.js`) একই pixel বের করে দেখায় (দুইটা ইঞ্জিনের ফলাফল হুবহু এক, যাচাই করা)।
 
-শুধু Python চাইলে (ব্রাউজার ছাড়া): `python3 main.py` — মেনুতে ১–৪ চাপো, matplotlib-এ ছবি দেখাবে। কোনো প্রশ্নের উত্তর না দিলে (শুধু Enter চাপলে) default মানটাই নেওয়া হবে।
+শুধু Python চাইলে (ব্রাউজার ছাড়া): `python main.py` — মেনুতে ১–৪ চাপো, matplotlib-এ ছবি দেখাবে। কোনো প্রশ্নের উত্তর না দিলে (শুধু Enter চাপলে) default মানটাই নেওয়া হবে।
 
 ---
 
@@ -34,7 +36,7 @@ Computer Graphics (CG) ল্যাবের একটাই প্রজেক�
 
 একটাই প্রজেক্ট, দুইভাবে চলে:
 
-- **নিজের কম্পিউটারে (সার্ভার দিয়ে):** `python3 server.py` চালিয়ে http://localhost:5000 খোলো — পেজটা Python সার্ভার থেকে pixel নেয়। এটাই আসল কানেকশন: Python কোড ব্যাকগ্রাউন্ডে চলে, HTML পেজ সেটা দেখায়।
+- **নিজের কম্পিউটারে (সার্ভার দিয়ে):** `python server.py` চালিয়ে http://localhost:5000 খোলো — পেজটা Python সার্ভার থেকে pixel নেয়। এটাই আসল কানেকশন: Python কোড ব্যাকগ্রাউন্ডে চলে, HTML পেজ সেটা দেখায়।
 - **Live লিংকে (GitHub Pages):** সেখানে কোনো Python সার্ভার নেই, তাই পেজটা ব্রাউজারের ভেতরের JavaScript মিরর (`algorithms.js` + `art.js`) দিয়ে চলে — একই তিনটা অ্যালগরিদম, একই ফলাফল (যাচাই করা: লাইন ৯ pixel, Bresenham বৃত্ত ৪৮, Midpoint বৃত্ত ৩২, আর্টের সংখ্যাও এক)। পেজের ওপরের ছোট লাইনটা দেখলেই বোঝা যাবে কোন ইঞ্জিন চলছে — "Python server" নাকি "Browser"।
 
 দুইটা আলাদা ভার্সন না — একটাই প্রজেক্ট, একই কোড, শুধু pixel বের করার জায়গাটা বদলায়।
@@ -123,11 +125,11 @@ Computer Graphics (CG) ল্যাবের একটাই প্রজেক�
 
 | ফাইল | কী আছে |
 |---|---|
-| `main.py` | প্রজেক্টের মেনু আর ৪টা মোড — এটাই চালাতে হয় (`python3 main.py`) |
+| `main.py` | প্রজেক্টের মেনু আর ৪টা মোড — এটাই চালাতে হয় (`python main.py`) |
 | `algorithms.py` | তিনটা অ্যালগরিদম — DDA, Bresenham (লাইন + বৃত্ত), Midpoint Circle (এটাই reference) |
 | `art.py` | আর্টের প্যাটার্ন (মান্ডালা, স্পাইরোগ্রাফ, তারা, ফুল) — শুধু অ্যালগরিদম দিয়েই আঁকে |
 | `requirements.txt` | matplotlib + flask |
-| `server.py` | সার্ভার — পেজটা দেয় আর Python অ্যালগরিদম চালিয়ে pixel পাঠায় (`python3 server.py`); আঁকার endpoint (`/api/stroke`)-ও এখানে |
+| `server.py` | সার্ভার — পেজটা দেয় আর Python অ্যালগরিদম চালিয়ে pixel পাঠায় (`python server.py`); আঁকার endpoint (`/api/stroke`)-ও এখানে |
 | `index.html` | প্রজেক্টের পেজ — সার্ভার বা GitHub Pages, দুই জায়গাতেই চলে; ৪টা মোড দেখা যায় |
 | `style.css` | পেজের সাজসজ্জা (হালকা থিম) |
 | `app.js` | পেজের বাটন আর মোডগুলোর কাজ — প্রথমে Python সার্ভার থেকে pixel নেয়, সার্ভার না পেলে built-in মিরর থেকে নেয় |
