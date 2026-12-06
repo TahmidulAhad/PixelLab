@@ -2,15 +2,33 @@
 
 **DDA • Bresenham • Midpoint Circle — দিয়ে আর্ট, তুলনা আর শেখা**
 
-Computer Graphics (CG) ল্যাবের প্রজেক্ট। আমাদের ম্যাম যে তিনটা অ্যালগরিদম পড়িয়েছেন — **DDA, Bresenham, Midpoint Circle** — এই প্রজেক্টে সেই তিনটাই সরাসরি ব্যবহার করা হয়েছে। কোনো framework নেই, কোনো ইন্টারনেট লাগে না — শুধু `index.html` ফাইলটা ব্রাউজারে খুললেই চলবে।
+Computer Graphics (CG) ল্যাবের প্রজেক্ট। আমাদের ম্যাম যে তিনটা অ্যালগরিদম পড়িয়েছেন — **DDA, Bresenham, Midpoint Circle** — এই প্রজেক্টে সেই তিনটাই সরাসরি ব্যবহার করা হয়েছে।
+
+প্রজেক্টটা দুইভাবে চালানো যায়:
+- **Web** — `index.html` ব্রাউজারে খুললেই interactive interface চলবে (কোনো install লাগে না)।
+- **Python** — `python3 main.py` (matplotlib দিয়ে)। কোর্সের জন্য Python-ই আসল implementation — **Python কোডটাই reference, আর JavaScript কোডটা তার হুবহু অনুবাদ** (`algorithms.js` ↔ `algorithms.py`, `art.js` ↔ `art.py` — দুইটার ফলাফল একই)।
 
 ---
 
 ## চালানো কীভাবে?
 
+### উপায় ১ — Web (সবচেয়ে সহজ)
+
 1. এই ফোল্ডারটা কম্পিউটারে নামাও (fork / download)।
 2. `index.html` ফাইলটায় ডাবল ক্লিক করো — ব্রাউজারে খুলে যাবে।
 3. ব্যস! উপরে ৪টা মোড আছে: **Create, Compare, Error Lens, Learn**।
+
+### উপায় ২ — Python (কোর্সের জন্য)
+
+1. matplotlib install করো (একবারই লাগবে):
+   ```
+   pip install -r requirements.txt
+   ```
+2. প্রোগ্রামটা চালাও:
+   ```
+   python3 main.py
+   ```
+3. মেনুতে ১–৪ চাপো — কোনো প্রশ্নের উত্তর না দিলে (শুধু Enter চাপলে) default মানটাই নেওয়া হবে।
 
 ---
 
@@ -21,7 +39,7 @@ Computer Graphics (CG) ল্যাবের প্রজেক্ট। আম�
 | **Create (আর্ট)** | মান্ডালা, স্পাইরোগ্রাফ, তারা, ফুল — আর্ট বানাও। পাপড়ি, radius, ঘোরানো বদলালেই আর্ট বদলে যাবে। লাইন আর বৃত্ত আঁকার algorithm-ও বদলে দেখতে পারবে। |
 | **Compare (তুলনা)** | একই লাইন বা বৃত্ত, দুইটা algorithm দিয়ে পাশাপাশি — আর তৃতীয় ছবিতে দুইটার মিল-অমিল (সবুজ = দুইটাতেই আছে, নীল/লাল = শুধু একটাতে)। |
 | **Error Lens** | আসল গাণিতিক লাইন/বৃত্ত থেকে algorithm-এর প্রতিটা pixel কতটা সরে গেছে, রঙ দিয়ে দেখো। সবুজ = প্রায় নিখুঁত, কমলা = একটু সরা, লাল = বেশি সরা। |
-| **Learn (শেখো)** | Algorithm বেছে নিয়ে Play চাপো — একটা একটা করে pixel কীভাবে বসে দেখো, আর টেবিলে প্রতিটা step-এ decision parameter (p) কত ছিল সেটা দেখো। |
+| **Learn (শেখো)** | Algorithm বেছে নিয়ে animation চালাও — একটা একটা করে pixel কীভাবে বসে দেখো, আর console-এ টেবিলে প্রতিটা step-এ decision parameter (p) কত ছিল সেটা দেখো। |
 
 ---
 
@@ -96,11 +114,15 @@ Computer Graphics (CG) ল্যাবের প্রজেক্ট। আম�
 
 | ফাইল | কী আছে |
 |---|---|
-| `index.html` | পুরো পেজ — ৪টা মোড, canvas, বাটন, টেবিল |
-| `style.css` | সাজসজ্জা (হালকা থিম) |
-| `algorithms.js` | তিনটা অ্যালগরিদম — DDA, Bresenham (লাইন + বৃত্ত), Midpoint Circle |
-| `art.js` | আর্টের প্যাটার্ন (মান্ডালা, স্পাইরোগ্রাফ, তারা, ফুল) — শুধু অ্যালগরিদম দিয়েই আঁকে |
-| `app.js` | বাটন আর মোডগুলোর কাজ — কোন বাটনে কী হবে |
+| `index.html` | Web ভার্সনের পেজ — ৪টা মোড, canvas, বাটন, টেবিল |
+| `style.css` | Web পেজের সাজসজ্জা (হালকা থিম) |
+| `algorithms.js` | Web-এর তিনটা অ্যালগরিদম — `algorithms.py`-এর হুবহু অনুবাদ |
+| `art.js` | Web-এর আর্টের প্যাটার্ন — `art.py`-এর হুবহু অনুবাদ |
+| `app.js` | Web-এর বাটন আর মোডগুলোর কাজ |
+| `main.py` | Python ভার্সনের মেনু আর ৪টা মোড — এটাই চালাতে হয় (`python3 main.py`) |
+| `algorithms.py` | Python-এর তিনটা অ্যালগরিদম — DDA, Bresenham (লাইন + বৃত্ত), Midpoint Circle (এটাই reference) |
+| `art.py` | Python-এর আর্টের প্যাটার্ন (মান্ডালা, স্পাইরোগ্রাফ, তারা, ফুল) — শুধু অ্যালগরিদম দিয়েই আঁকে |
+| `requirements.txt` | শুধু matplotlib |
 | `python/` | ম্যামের ক্লাসের আসল ৪টা Python কোড (reference হিসেবে) |
 | `README.md` | এই ফাইল — প্রজেক্টের বোঝাপড়া |
 
@@ -110,11 +132,11 @@ Computer Graphics (CG) ল্যাবের প্রজেক্ট। আম�
 
 | বন্ধু | কাজ |
 |---|---|
-| ১ | DDA + Bresenham লাইন (`algorithms.js`-এর লাইনের অংশ) |
-| ২ | Bresenham বৃত্ত + Midpoint বৃত্ত (`algorithms.js`-এর বৃত্তের অংশ) |
-| ৩ | আর্ট প্যাটার্ন — মান্ডালা, স্পাইরোগ্রাফ, তারা, ফুল (`art.js`) |
-| ৪ | Compare মোড + Error Lens (`app.js`-এর তুলনা আর ভুল দেখার অংশ) |
-| ৫ | Learn মোড (step-by-step + টেবিল) + UI + README + presentation |
+| ১ | DDA + Bresenham লাইন (`algorithms.py`-এর লাইনের অংশ) |
+| ২ | Bresenham বৃত্ত + Midpoint বৃত্ত (`algorithms.py`-এর বৃত্তের অংশ) |
+| ৩ | আর্ট প্যাটার্ন — মান্ডালা, স্পাইরোগ্রাফ, তারা, ফুল (`art.py`) |
+| ৪ | Compare মোড + Error Lens (`main.py`-এর তুলনা আর ভুল দেখার অংশ) |
+| ৫ | Learn মোড (step-by-step + টেবিল) + মেনু + README + presentation |
 
 ---
 
@@ -137,4 +159,4 @@ Computer Graphics (CG) ল্যাবের প্রজেক্ট। আম�
 - `bresenham_line.py` — Bresenham লাইন (input দিয়ে)
 - `dda_line.py` — DDA লাইন (input দিয়ে)
 
-JavaScript-এর `algorithms.js` এই কোডগুলোরই হুবহু অনুবাদ — বৃত্ত দুইটার pixel Python-এর সঙ্গে পুরোপুরি মিলে যায়, আর Bresenham লাইনও আসল ক্ষেত্রে হুবহু মেলে (যাচাই করা হয়েছে)।
+`algorithms.py` এই কোডগুলোরই হুবহু অনুবাদ — বৃত্ত দুইটার pixel Python-এর সঙ্গে পুরোপুরি মিলে যায়, আর Bresenham লাইনও আসল ক্ষেত্রে হুবহু মেলে (যাচাই করা হয়েছে)। আর `algorithms.js` হলো `algorithms.py`-এর হুবহু অনুবাদ — Web আর Python দুইটার ফলাফল এক।
