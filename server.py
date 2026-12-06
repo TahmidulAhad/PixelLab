@@ -38,8 +38,10 @@ def home():
 
 @app.route("/<name>")
 def static_file(name):
-    # The page's two other files: style.css and app.js.
-    if name == "style.css" or name == "app.js":
+    # The page's files: style.css, app.js, algorithms.js, art.js.
+    # (algorithms.js / art.js are the built-in engine the page uses
+    # when the server is not available, e.g. on GitHub Pages.)
+    if name in ("style.css", "app.js", "algorithms.js", "art.js"):
         return send_from_directory(".", name)
     return "not found", 404
 

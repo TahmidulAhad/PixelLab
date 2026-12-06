@@ -2,21 +2,192 @@
 // app.js — Pixel Lab UI wiring.
 // Plain JavaScript, no library.
 //
-// The browser never computes pixels itself. Every pixel comes from
-// the Python server (server.py): the page asks for them with fetch,
-// the server runs algorithms.py / art.py, and sends the pixels back.
-// This file only reads the controls, asks the server, and draws
-// what the server sends.
+// TWO ENGINES, ONE PAGE:
+//   1. Python server (server.py) — the page asks for pixels with fetch,
+//      the server runs algorithms.py / art.py and sends them back.
+//      This is the engine when you run the project locally.
+//   2. Built-in JavaScript mirror (algorithms.js + art.js) — the same
+//      algorithms, written in JavaScript, verified to give the exact
+//      same pixels as the Python code. This is the engine when the page
+//      is on GitHub Pages (no Python server there) or the server is off.
+// The page tries the server first and falls back to the built-in
+// mirror automatically. The UI, the modes and the look are the same
+// either way — only the engine line at the top of the page changes.
 // ============================================================================
 
 function $(id) { return document.getElementById(id); }
 
-// --- talking to the Python server ------------------------------------------
+// --- the two engines --------------------------------------------------------
+// engine is "server" or "browser". It is set once by the startup probe,
+// and it switches to "browser" by itself if a server call fails.
+let engine = null;
+
+function setEngine(e) {
+    engine = e;
+    const el = $("engine-status");
+    if (el) {
+        el.textContent = e === "server"
+            ? "ইঞ্জিন: Python server (server.py)"
+            : "ইঞ্জিন: Browser — built-in engine (Python server পাওয়া যায়নি)";
+    }
+}
+
+// Is the Python server answering? A quick probe — if it fails, the
+// built-in JavaScript mirror takes over. (On GitHub Pages there is
+// no server, so the probe always fails there and the page just works.)
+async function probeServer() {
+    try {
+        const res = await fetch("/api/line?algo=bresenham&x1=0&y1=0&x2=1&y2=0",
+            { signal: AbortSignal.timeout(2000) });
+        return res.ok;
+    } catch (e) {
+        return false;
+    }
+}
+
 // Ask the server for JSON. If the server is not running, this throws.
 async function getJSON(url) {
     const res = await fetch(url);
     if (!res.ok) throw new Error("server error " + res.status);
     return res.json();
+}
+
+// --- the built-in JavaScript mirror (fallback) ------------------------------
+// The same formulas as Python algorithms.py, written in JavaScript:
+//   line_error   = |dy*px - dx*py + x2*y1 - y2*x1| / length of the line
+//   circle_error = |distance of the pixel from the centre - radius|
+function jsLineError(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len === 0) return Math.hypot(px - x1, py - y1);
+    return Math.abs(dy * px - dx * py + x2 * y1 - y2 * x1) / len;
+}
+
+function jsCircleError(px, py, r) {
+    return Math.abs(Math.hypot(px, py) - r);
+}
+
+// One line, from the built-in mirror. Returns the same shape as the
+// server's /api/line answer: points, steps, xInc/yInc, errors.
+function jsLine(algo, x1, y1, x2, y2) {
+    const res = algo === "dda" ? ddaLine(x1, y1, x2, y2) : bresenhamLine(x1, y1, x2, y2);
+    const errors = res.points.map(function (p) { return jsLineError(p.x, p.y, x1, y1, x2, y2); });
+    return {
+        points: res.points, steps: res.steps,
+        xInc: res.xInc !== undefined ? res.xInc : null,
+        yInc: res.yInc !== undefined ? res.yInc : null,
+        errors: errors
+    };
+}
+
+// One circle, from the built-in mirror (same shape as /api/circle).
+function jsCircle(algo, r) {
+    const res = algo === "midpoint" ? midpointCircle(r) : bresenhamCircle(r);
+    const errors = res.points.map(function (p) { return jsCircleError(p.x, p.y, r); });
+    return { points: res.points, steps: res.steps, errors: errors };
+}
+
+// One artwork, from the built-in mirror (same shape as /api/art).
+// The mirror's breakdown keys are dda/bresenhamLine/... — map them to
+// the server's keys ("DDA line", "Bresenham line", ...). The colours
+// are dropped so the art looks the same as in server mode.
+function jsArt(pattern, count, radius, rotation, lineAlgo, circleAlgo) {
+    const res = makeArt(pattern, 0, 0, radius,
+        { petals: count, rotation: rotation, lineAlgo: lineAlgo, circleAlgo: circleAlgo });
+    const points = res.points.map(function (p) { return { x: p.x, y: p.y }; });
+    return {
+        points: points,
+        breakdown: {
+            "DDA line": res.breakdown.dda,
+            "Bresenham line": res.breakdown.bresenhamLine,
+            "Bresenham circle": res.breakdown.bresenhamCircle,
+            "Midpoint circle": res.breakdown.midpointCircle
+        }
+    };
+}
+
+// A freehand stroke, redrawn by the built-in mirror — the same steps
+// as the server's /api/stroke: clamp to +-35, at most 500 points,
+// connect every two neighbours with the chosen line algorithm.
+function jsStroke(stroke, algo) {
+    const pts = [];
+    for (const p of stroke) {
+        if (pts.length >= 500) break;
+        pts.push({
+            x: Math.max(-35, Math.min(35, p.x)),
+            y: Math.max(-35, Math.min(35, p.y))
+        });
+    }
+    if (pts.length < 2) return { points: pts };
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+        const res = algo === "dda"
+            ? ddaLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y)
+            : bresenhamLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+        for (const p of res.points) out.push(p);
+    }
+    return { points: out };
+}
+
+// --- data, from whichever engine is running ---------------------------------
+// Each function tries the Python server first. If the server does not
+// answer, it switches to the built-in mirror and answers from there.
+// It only throws when BOTH engines are missing (the mirror scripts
+// did not load) — then the caller shows the "server not running" note.
+async function fetchLine(algo, x1, y1, x2, y2) {
+    if (engine === "browser") return jsLine(algo, x1, y1, x2, y2);
+    try {
+        const data = await getJSON("/api/line?algo=" + algo +
+            "&x1=" + x1 + "&y1=" + y1 + "&x2=" + x2 + "&y2=" + y2);
+        return {
+            points: toPoints(data.points), steps: data.steps,
+            xInc: data.x_inc, yInc: data.y_inc, errors: data.errors
+        };
+    } catch (e) {
+        setEngine("browser");
+        return jsLine(algo, x1, y1, x2, y2);
+    }
+}
+
+async function fetchCircle(algo, r) {
+    if (engine === "browser") return jsCircle(algo, r);
+    try {
+        const data = await getJSON("/api/circle?algo=" + algo + "&r=" + r);
+        return { points: toPoints(data.points), steps: data.steps, errors: data.errors };
+    } catch (e) {
+        setEngine("browser");
+        return jsCircle(algo, r);
+    }
+}
+
+async function fetchArt(pattern, count, radius, rotation, lineAlgo, circleAlgo) {
+    if (engine === "browser") return jsArt(pattern, count, radius, rotation, lineAlgo, circleAlgo);
+    try {
+        const data = await getJSON("/api/art?pattern=" + pattern +
+            "&count=" + count + "&radius=" + radius + "&rotation=" + rotation +
+            "&line_algo=" + lineAlgo + "&circle_algo=" + circleAlgo);
+        return { points: toPoints(data.points), breakdown: data.breakdown };
+    } catch (e) {
+        setEngine("browser");
+        return jsArt(pattern, count, radius, rotation, lineAlgo, circleAlgo);
+    }
+}
+
+async function fetchStroke(stroke, algo) {
+    if (engine === "browser") return jsStroke(stroke, algo);
+    try {
+        const res = await fetch("/api/stroke", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ points: stroke.map(function (p) { return [p.x, p.y]; }), algo: algo })
+        });
+        if (!res.ok) throw new Error("server error " + res.status);
+        const data = await res.json();
+        return { points: toPoints(data.points) };
+    } catch (e) {
+        setEngine("browser");
+        return jsStroke(stroke, algo);
+    }
 }
 
 // The server sends points as [x, y] lists — turn them into {x, y} objects.
@@ -106,7 +277,7 @@ tabBtns.forEach(function (btn) {
 });
 
 // ============================================================================
-// CREATE mode — generative art (pixels come from the Python server)
+// CREATE mode — generative art (pixels come from the running engine)
 // ============================================================================
 async function drawCreate() {
     // while the user is drawing freehand, the sliders stay quiet
@@ -128,14 +299,12 @@ async function drawCreate() {
 
     let data;
     try {
-        data = await getJSON("/api/art?pattern=" + pattern +
-            "&count=" + petals + "&radius=" + radius + "&rotation=" + rotation +
-            "&line_algo=" + lineAlgo + "&circle_algo=" + circleAlgo);
+        data = await fetchArt(pattern, petals, radius, rotation, lineAlgo, circleAlgo);
     } catch (e) {
         serverDown($("info-create"));
         return;
     }
-    const points = toPoints(data.points);
+    const points = data.points;
 
     drawGrid(ctx, canvas.width, canvas.height, scale);
     plotPoints(ctx, points, canvas.width, canvas.height, scale);
@@ -158,7 +327,7 @@ async function drawCreate() {
 // ============================================================================
 // DRAW & REPLAY — নিজে আঁকো (freehand)
 // The user draws a stroke with the mouse. When the mouse is released,
-// the stroke goes to the Python server (/api/stroke), which redraws
+// the stroke goes to the running engine, which redraws
 // it with the chosen line algorithm — and the page replays those
 // pixels one by one, so you can watch the algorithm draw your line.
 // ============================================================================
@@ -187,7 +356,7 @@ function drawToggle() {
         // blank grid to draw on
         const ctx = canvas.getContext("2d");
         drawGrid(ctx, canvas.width, canvas.height, 8);
-        $("info-create").textContent = "মাউস দিয়ে canvas-এ আঁকো — ছাড়লেই Python অ্যালগরিদম সেটা আবার আঁকবে।";
+        $("info-create").textContent = "মাউস দিয়ে canvas-এ আঁকো — ছাড়লেই অ্যালগরিদম সেটা আবার আঁকবে।";
     } else {
         btn.textContent = "নিজে আঁকো (Draw freehand)";
         drawCreate(); // back to the art
@@ -231,18 +400,12 @@ async function drawEnd() {
     const lineAlgo = $("line-algo-select").value;
     let data;
     try {
-        const res = await fetch("/api/stroke", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ points: draw.stroke.map(function (p) { return [p.x, p.y]; }), algo: lineAlgo })
-        });
-        if (!res.ok) throw new Error("server error " + res.status);
-        data = await res.json();
+        data = await fetchStroke(draw.stroke, lineAlgo);
     } catch (e) {
         serverDown($("info-create"));
         return;
     }
-    replayStroke(toPoints(data.points), lineAlgo);
+    replayStroke(data.points, lineAlgo);
 }
 
 // Redraw the stroke pixel by pixel, the way the algorithm drew it.
@@ -277,7 +440,7 @@ $("canvas-create").addEventListener("mouseleave", drawEnd);
 
 // ============================================================================
 // COMPARE mode — same shape, two algorithms, side by side + overlap
-// (both pixel lists come from the Python server)
+// (both pixel lists come from the running engine)
 // ============================================================================
 function compareInputs() {
     const shape = $("compare-shape").value;
@@ -300,16 +463,16 @@ async function drawCompare() {
         if (shape === "line") {
             const x1 = clamp($("cx1").value, -15, 15), y1 = clamp($("cy1").value, -15, 15);
             const x2 = clamp($("cx2").value, -15, 15), y2 = clamp($("cy2").value, -15, 15);
-            const dataA = await getJSON("/api/line?algo=dda&x1=" + x1 + "&y1=" + y1 + "&x2=" + x2 + "&y2=" + y2);
-            const dataB = await getJSON("/api/line?algo=bresenham&x1=" + x1 + "&y1=" + y1 + "&x2=" + x2 + "&y2=" + y2);
-            resA = { points: toPoints(dataA.points) }; nameA = "DDA Line";
-            resB = { points: toPoints(dataB.points) }; nameB = "Bresenham Line";
+            const dataA = await fetchLine("dda", x1, y1, x2, y2);
+            const dataB = await fetchLine("bresenham", x1, y1, x2, y2);
+            resA = { points: dataA.points }; nameA = "DDA Line";
+            resB = { points: dataB.points }; nameB = "Bresenham Line";
         } else {
             const r = clamp($("compare-radius").value, 1, 12);
-            const dataA = await getJSON("/api/circle?algo=bresenham&r=" + r);
-            const dataB = await getJSON("/api/circle?algo=midpoint&r=" + r);
-            resA = { points: toPoints(dataA.points) }; nameA = "Bresenham Circle";
-            resB = { points: toPoints(dataB.points) }; nameB = "Midpoint Circle";
+            const dataA = await fetchCircle("bresenham", r);
+            const dataB = await fetchCircle("midpoint", r);
+            resA = { points: dataA.points }; nameA = "Bresenham Circle";
+            resB = { points: dataB.points }; nameB = "Midpoint Circle";
         }
     } catch (e) {
         serverDown($("compare-note"));
@@ -364,7 +527,7 @@ $("compare-draw").addEventListener("click", drawCompare);
 
 // ============================================================================
 // ERROR LENS mode — how far is each pixel from the true curve?
-// (pixels AND their errors come from the Python server)
+// (pixels AND their errors come from the running engine)
 // ============================================================================
 function errorInputs() {
     const shape = $("error-shape").value;
@@ -396,14 +559,13 @@ async function drawError() {
             const x1 = clamp($("ex1").value, -15, 15), y1 = clamp($("ey1").value, -15, 15);
             const x2 = clamp($("ex2").value, -15, 15), y2 = clamp($("ey2").value, -15, 15);
             algoName = algo === "dda-line" ? "DDA Line" : "Bresenham Line";
-            const data = await getJSON("/api/line?algo=" + (algo === "dda-line" ? "dda" : "bresenham") +
-                "&x1=" + x1 + "&y1=" + y1 + "&x2=" + x2 + "&y2=" + y2);
-            res = { points: toPoints(data.points) };
-            // the server sends one error per pixel — keep the first
-            // error for each place (the same place always has the same error)
+            const data = await fetchLine(algo === "dda-line" ? "dda" : "bresenham", x1, y1, x2, y2);
+            res = { points: data.points };
+            // one error per pixel — keep the first error for each place
+            // (the same place always has the same error)
             const errMap = {};
             for (let i = 0; i < data.points.length; i++) {
-                const key = data.points[i][0] + "," + data.points[i][1];
+                const key = data.points[i].x + "," + data.points[i].y;
                 if (!(key in errMap)) errMap[key] = data.errors[i];
             }
             errorOf = function (p) { return errMap[p.x + "," + p.y]; };
@@ -416,11 +578,11 @@ async function drawError() {
         } else {
             const r = clamp($("error-radius").value, 1, 18);
             algoName = algo === "midpoint-circle" ? "Midpoint Circle" : "Bresenham Circle";
-            const data = await getJSON("/api/circle?algo=" + (algo === "midpoint-circle" ? "midpoint" : "bresenham") + "&r=" + r);
-            res = { points: toPoints(data.points) };
+            const data = await fetchCircle(algo === "midpoint-circle" ? "midpoint" : "bresenham", r);
+            res = { points: data.points };
             const errMap = {};
             for (let i = 0; i < data.points.length; i++) {
-                const key = data.points[i][0] + "," + data.points[i][1];
+                const key = data.points[i].x + "," + data.points[i].y;
                 if (!(key in errMap)) errMap[key] = data.errors[i];
             }
             errorOf = function (p) { return errMap[p.x + "," + p.y]; };
@@ -470,7 +632,7 @@ $("error-draw").addEventListener("click", drawError);
 
 // ============================================================================
 // LEARN mode — step-by-step playback + table
-// (steps come from the Python server)
+// (steps come from the running engine)
 // ============================================================================
 const learn = { algo: "dda-line", result: null, shown: -1, timer: null };
 
@@ -482,20 +644,20 @@ function learnInputs() {
 
 async function learnResult() {
     if (learn.algo === "dda-line") {
-        const data = await getJSON("/api/line?algo=dda&x1=" + clamp($("lx1").value, -15, 15) +
-            "&y1=" + clamp($("ly1").value, -15, 15) + "&x2=" + clamp($("lx2").value, -15, 15) +
-            "&y2=" + clamp($("ly2").value, -15, 15));
-        return { points: toPoints(data.points), steps: data.steps, xInc: data.x_inc, yInc: data.y_inc };
+        const data = await fetchLine("dda", clamp($("lx1").value, -15, 15),
+            clamp($("ly1").value, -15, 15), clamp($("lx2").value, -15, 15),
+            clamp($("ly2").value, -15, 15));
+        return { points: data.points, steps: data.steps, xInc: data.xInc, yInc: data.yInc };
     }
     if (learn.algo === "bresenham-line") {
-        const data = await getJSON("/api/line?algo=bresenham&x1=" + clamp($("lx1").value, -15, 15) +
-            "&y1=" + clamp($("ly1").value, -15, 15) + "&x2=" + clamp($("lx2").value, -15, 15) +
-            "&y2=" + clamp($("ly2").value, -15, 15));
-        return { points: toPoints(data.points), steps: data.steps, xInc: null, yInc: null };
+        const data = await fetchLine("bresenham", clamp($("lx1").value, -15, 15),
+            clamp($("ly1").value, -15, 15), clamp($("lx2").value, -15, 15),
+            clamp($("ly2").value, -15, 15));
+        return { points: data.points, steps: data.steps, xInc: null, yInc: null };
     }
     const r = clamp($("learn-radius").value, 1, 18);
-    const data = await getJSON("/api/circle?algo=" + (learn.algo === "midpoint-circle" ? "midpoint" : "bresenham") + "&r=" + r);
-    return { points: toPoints(data.points), steps: data.steps, xInc: null, yInc: null };
+    const data = await fetchCircle(learn.algo === "midpoint-circle" ? "midpoint" : "bresenham", r);
+    return { points: data.points, steps: data.steps, xInc: null, yInc: null };
 }
 
 // One-line simple explanation for one step (shown under the canvas).
@@ -646,7 +808,12 @@ $("learn-speed").addEventListener("input", function () {
 });
 
 // --- first draw -----------------------------------------------------------------
-drawCreate();
-drawCompare();
-drawError();
-loadLearn();
+// Find the engine first (Python server if it answers, else the built-in
+// JavaScript mirror), then draw every mode once.
+probeServer().then(function (ok) {
+    setEngine(ok ? "server" : "browser");
+    drawCreate();
+    drawCompare();
+    drawError();
+    loadLearn();
+});
