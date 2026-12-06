@@ -1,10 +1,50 @@
 // ============================================================================
 // app.js — Pixel Lab UI wiring.
-// Plain JavaScript, no library. Every drawing goes through algorithms.js
-// and art.js — this file only reads the controls and shows the results.
+// Plain JavaScript, no library.
+//
+// The browser never computes pixels itself. Every pixel comes from
+// the Python server (server.py): the page asks for them with fetch,
+// the server runs algorithms.py / art.py, and sends the pixels back.
+// This file only reads the controls, asks the server, and draws
+// what the server sends.
 // ============================================================================
 
 function $(id) { return document.getElementById(id); }
+
+// --- talking to the Python server ------------------------------------------
+// Ask the server for JSON. If the server is not running, this throws.
+async function getJSON(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("server error " + res.status);
+    return res.json();
+}
+
+// The server sends points as [x, y] lists — turn them into {x, y} objects.
+function toPoints(arr) {
+    const out = [];
+    for (const p of arr) out.push({ x: p[0], y: p[1] });
+    return out;
+}
+
+// Unique points (a circle draws some pixels twice — keep each place once).
+function uniquePoints(points) {
+    const seen = {};
+    const out = [];
+    for (const p of points) {
+        const key = p.x + "," + p.y;
+        if (!seen[key]) { seen[key] = true; out.push(p); }
+    }
+    return out;
+}
+
+function countUnique(points) {
+    return uniquePoints(points).length;
+}
+
+// If the server is not running, say so in the info box.
+function serverDown(el) {
+    if (el) el.innerHTML = "সার্ভার চলছে না — টার্মিনালে <b>python3 server.py</b> চালাও, তারপর পেজটা refresh করো।";
+}
 
 // --- canvas helpers -----------------------------------------------------------
 // World coordinates: maths style, (0,0) in the middle, y goes UP.
@@ -66,9 +106,11 @@ tabBtns.forEach(function (btn) {
 });
 
 // ============================================================================
-// CREATE mode — generative art
+// CREATE mode — generative art (pixels come from the Python server)
 // ============================================================================
-function drawCreate() {
+async function drawCreate() {
+    // while the user is drawing freehand, the sliders stay quiet
+    if (draw.on) return;
     const pattern = $("pattern-select").value;
     const petals = parseInt($("petals-range").value, 10);
     const radius = parseInt($("radius-range").value, 10);
@@ -84,21 +126,27 @@ function drawCreate() {
     const ctx = canvas.getContext("2d");
     const scale = 8;
 
-    const art = makeArt(pattern, 0, 0, radius, {
-        petals: petals, rotation: rotation,
-        lineAlgo: lineAlgo, circleAlgo: circleAlgo
-    });
+    let data;
+    try {
+        data = await getJSON("/api/art?pattern=" + pattern +
+            "&count=" + petals + "&radius=" + radius + "&rotation=" + rotation +
+            "&line_algo=" + lineAlgo + "&circle_algo=" + circleAlgo);
+    } catch (e) {
+        serverDown($("info-create"));
+        return;
+    }
+    const points = toPoints(data.points);
 
     drawGrid(ctx, canvas.width, canvas.height, scale);
-    plotPoints(ctx, art.points, canvas.width, canvas.height, scale);
+    plotPoints(ctx, points, canvas.width, canvas.height, scale);
 
     const lineName = lineAlgo === "dda" ? "DDA" : "Bresenham";
     const circleName = circleAlgo === "midpoint" ? "Midpoint" : "Bresenham";
     $("info-create").innerHTML =
-        "মোট pixel: <b>" + countUnique(art.points) + "</b> টা (আলাদা জায়গায়)। " +
-        "লাইন এঁকেছে <b>" + lineName + "</b> (" + art.breakdown[lineAlgo === "dda" ? "dda" : "bresenhamLine"] + " টা pixel), " +
+        "মোট pixel: <b>" + countUnique(points) + "</b> টা (আলাদা জায়গায়)। " +
+        "লাইন এঁকেছে <b>" + lineName + "</b> (" + data.breakdown[lineAlgo === "dda" ? "DDA line" : "Bresenham line"] + " টা pixel), " +
         "বৃত্ত এঁকেছে <b>" + circleName + "</b> (" +
-        art.breakdown[circleAlgo === "midpoint" ? "midpointCircle" : "bresenhamCircle"] + " টা pixel)।";
+        data.breakdown[circleAlgo === "midpoint" ? "Midpoint circle" : "Bresenham circle"] + " টা pixel)।";
 }
 
 ["pattern-select", "petals-range", "radius-range", "rotation-range",
@@ -108,7 +156,128 @@ function drawCreate() {
 });
 
 // ============================================================================
+// DRAW & REPLAY — নিজে আঁকো (freehand)
+// The user draws a stroke with the mouse. When the mouse is released,
+// the stroke goes to the Python server (/api/stroke), which redraws
+// it with the chosen line algorithm — and the page replays those
+// pixels one by one, so you can watch the algorithm draw your line.
+// ============================================================================
+const draw = { on: false, down: false, stroke: [], replayTimer: null };
+
+// Mouse position -> world coordinates (same grid as drawCreate, scale 8).
+function canvasWorldPos(canvas, ev) {
+    const rect = canvas.getBoundingClientRect();
+    const scale = 8;
+    const px = (ev.clientX - rect.left) * (canvas.width / rect.width);
+    const py = (ev.clientY - rect.top) * (canvas.height / rect.height);
+    return {
+        x: Math.round((px - canvas.width / 2) / scale),
+        y: Math.round((canvas.height / 2 - py) / scale)
+    };
+}
+
+function drawToggle() {
+    draw.on = !draw.on;
+    const btn = $("draw-toggle");
+    const canvas = $("canvas-create");
+    if (draw.replayTimer) { clearInterval(draw.replayTimer); draw.replayTimer = null; }
+    if (draw.on) {
+        btn.textContent = "আঁকা বন্ধ করো (Stop drawing)";
+        draw.stroke = [];
+        // blank grid to draw on
+        const ctx = canvas.getContext("2d");
+        drawGrid(ctx, canvas.width, canvas.height, 8);
+        $("info-create").textContent = "মাউস দিয়ে canvas-এ আঁকো — ছাড়লেই Python অ্যালগরিদম সেটা আবার আঁকবে।";
+    } else {
+        btn.textContent = "নিজে আঁকো (Draw freehand)";
+        drawCreate(); // back to the art
+    }
+}
+
+function drawStart(ev) {
+    if (!draw.on) return;
+    draw.down = true;
+    draw.stroke = [canvasWorldPos($("canvas-create"), ev)];
+    drawPreview();
+}
+
+function drawMove(ev) {
+    if (!draw.on || !draw.down) return;
+    const p = canvasWorldPos($("canvas-create"), ev);
+    const last = draw.stroke[draw.stroke.length - 1];
+    if (!last || last.x !== p.x || last.y !== p.y) {
+        draw.stroke.push(p);
+        drawPreview();
+    }
+}
+
+// Show the raw stroke in light grey while the user draws.
+function drawPreview() {
+    const canvas = $("canvas-create");
+    const ctx = canvas.getContext("2d");
+    drawGrid(ctx, canvas.width, canvas.height, 8);
+    for (const p of draw.stroke) {
+        plotPixel(ctx, p.x, p.y, canvas.width, canvas.height, 8, "#9ca3af");
+    }
+}
+
+async function drawEnd() {
+    if (!draw.on || !draw.down) return;
+    draw.down = false;
+    if (draw.stroke.length < 2) {
+        $("info-create").textContent = "একটা লাইন আঁকো — অন্তত দুইটা জায়গায় মাউস ঘোরাও।";
+        return;
+    }
+    const lineAlgo = $("line-algo-select").value;
+    let data;
+    try {
+        const res = await fetch("/api/stroke", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ points: draw.stroke.map(function (p) { return [p.x, p.y]; }), algo: lineAlgo })
+        });
+        if (!res.ok) throw new Error("server error " + res.status);
+        data = await res.json();
+    } catch (e) {
+        serverDown($("info-create"));
+        return;
+    }
+    replayStroke(toPoints(data.points), lineAlgo);
+}
+
+// Redraw the stroke pixel by pixel, the way the algorithm drew it.
+function replayStroke(points, lineAlgo) {
+    const canvas = $("canvas-create");
+    const ctx = canvas.getContext("2d");
+    drawGrid(ctx, canvas.width, canvas.height, 8);
+    const name = lineAlgo === "dda" ? "DDA" : "Bresenham";
+    $("info-create").innerHTML = name + " দিয়ে আবার আঁকা হচ্ছে…";
+    let i = 0;
+    const step = 6; // pixels per tick
+    if (draw.replayTimer) clearInterval(draw.replayTimer);
+    draw.replayTimer = setInterval(function () {
+        for (let k = 0; k < step && i < points.length; k++, i++) {
+            plotPixel(ctx, points[i].x, points[i].y, canvas.width, canvas.height, 8, "#0f766e");
+        }
+        if (i >= points.length) {
+            clearInterval(draw.replayTimer);
+            draw.replayTimer = null;
+            $("info-create").innerHTML =
+                "<b>" + name + "</b> দিয়ে আবার আঁকা হলো — মোট pixel: <b>" + points.length +
+                "</b> টা (আলাদা জায়গায় <b>" + countUnique(points) + "</b> টা)।";
+        }
+    }, 40);
+}
+
+$("draw-toggle").addEventListener("click", drawToggle);
+$("canvas-create").addEventListener("mousedown", drawStart);
+$("canvas-create").addEventListener("mousemove", drawMove);
+$("canvas-create").addEventListener("mouseup", drawEnd);
+$("canvas-create").addEventListener("mouseleave", drawEnd);
+
+// ============================================================================
 // COMPARE mode — same shape, two algorithms, side by side + overlap
+// (both pixel lists come from the Python server)
 // ============================================================================
 function compareInputs() {
     const shape = $("compare-shape").value;
@@ -116,7 +285,7 @@ function compareInputs() {
     $("compare-circle-inputs").style.display = shape === "circle" ? "" : "none";
 }
 
-function drawCompare() {
+async function drawCompare() {
     compareInputs();
     const shape = $("compare-shape").value;
     const scale = 10;
@@ -127,15 +296,24 @@ function drawCompare() {
     ];
 
     let resA, resB, nameA, nameB;
-    if (shape === "line") {
-        const x1 = clamp($("cx1").value, -15, 15), y1 = clamp($("cy1").value, -15, 15);
-        const x2 = clamp($("cx2").value, -15, 15), y2 = clamp($("cy2").value, -15, 15);
-        resA = ddaLine(x1, y1, x2, y2); nameA = "DDA Line";
-        resB = bresenhamLine(x1, y1, x2, y2); nameB = "Bresenham Line";
-    } else {
-        const r = clamp($("compare-radius").value, 1, 12);
-        resA = bresenhamCircle(r); nameA = "Bresenham Circle";
-        resB = midpointCircle(r); nameB = "Midpoint Circle";
+    try {
+        if (shape === "line") {
+            const x1 = clamp($("cx1").value, -15, 15), y1 = clamp($("cy1").value, -15, 15);
+            const x2 = clamp($("cx2").value, -15, 15), y2 = clamp($("cy2").value, -15, 15);
+            const dataA = await getJSON("/api/line?algo=dda&x1=" + x1 + "&y1=" + y1 + "&x2=" + x2 + "&y2=" + y2);
+            const dataB = await getJSON("/api/line?algo=bresenham&x1=" + x1 + "&y1=" + y1 + "&x2=" + x2 + "&y2=" + y2);
+            resA = { points: toPoints(dataA.points) }; nameA = "DDA Line";
+            resB = { points: toPoints(dataB.points) }; nameB = "Bresenham Line";
+        } else {
+            const r = clamp($("compare-radius").value, 1, 12);
+            const dataA = await getJSON("/api/circle?algo=bresenham&r=" + r);
+            const dataB = await getJSON("/api/circle?algo=midpoint&r=" + r);
+            resA = { points: toPoints(dataA.points) }; nameA = "Bresenham Circle";
+            resB = { points: toPoints(dataB.points) }; nameB = "Midpoint Circle";
+        }
+    } catch (e) {
+        serverDown($("compare-note"));
+        return;
     }
 
     const uniqA = uniquePoints(resA.points);
@@ -186,6 +364,7 @@ $("compare-draw").addEventListener("click", drawCompare);
 
 // ============================================================================
 // ERROR LENS mode — how far is each pixel from the true curve?
+// (pixels AND their errors come from the Python server)
 // ============================================================================
 function errorInputs() {
     const shape = $("error-shape").value;
@@ -203,7 +382,7 @@ function errorColor(err) {
     return "#dc2626";                   // large
 }
 
-function drawError() {
+async function drawError() {
     errorInputs();
     const shape = $("error-shape").value;
     const algo = $("error-algo").value;
@@ -212,35 +391,49 @@ function drawError() {
     const scale = 12;
 
     let res, errorOf, trueDraw, algoName;
-    if (shape === "line") {
-        const x1 = clamp($("ex1").value, -15, 15), y1 = clamp($("ey1").value, -15, 15);
-        const x2 = clamp($("ex2").value, -15, 15), y2 = clamp($("ey2").value, -15, 15);
-        algoName = algo === "dda-line" ? "DDA Line" : "Bresenham Line";
-        res = algo === "dda-line" ? ddaLine(x1, y1, x2, y2) : bresenhamLine(x1, y1, x2, y2);
-        const dx = x2 - x1, dy = y2 - y1;
-        const len = Math.hypot(dx, dy) || 1;
-        // perpendicular distance from the pixel to the true straight line
-        errorOf = function (p) {
-            return Math.abs(dy * p.x - dx * p.y + x2 * y1 - y2 * x1) / len;
-        };
-        trueDraw = function () {
-            const a = toScreen(x1, y1, canvas.width, canvas.height, scale);
-            const b = toScreen(x2, y2, canvas.width, canvas.height, scale);
-            ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
-        };
-    } else {
-        const r = clamp($("error-radius").value, 1, 18);
-        algoName = algo === "midpoint-circle" ? "Midpoint Circle" : "Bresenham Circle";
-        res = algo === "midpoint-circle" ? midpointCircle(r) : bresenhamCircle(r);
-        // distance from the true circle: |distance from centre - r|
-        errorOf = function (p) { return Math.abs(Math.hypot(p.x, p.y) - r); };
-        trueDraw = function () {
-            ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(canvas.width / 2, canvas.height / 2, r * scale, 0, 2 * Math.PI);
-            ctx.stroke();
-        };
+    try {
+        if (shape === "line") {
+            const x1 = clamp($("ex1").value, -15, 15), y1 = clamp($("ey1").value, -15, 15);
+            const x2 = clamp($("ex2").value, -15, 15), y2 = clamp($("ey2").value, -15, 15);
+            algoName = algo === "dda-line" ? "DDA Line" : "Bresenham Line";
+            const data = await getJSON("/api/line?algo=" + (algo === "dda-line" ? "dda" : "bresenham") +
+                "&x1=" + x1 + "&y1=" + y1 + "&x2=" + x2 + "&y2=" + y2);
+            res = { points: toPoints(data.points) };
+            // the server sends one error per pixel — keep the first
+            // error for each place (the same place always has the same error)
+            const errMap = {};
+            for (let i = 0; i < data.points.length; i++) {
+                const key = data.points[i][0] + "," + data.points[i][1];
+                if (!(key in errMap)) errMap[key] = data.errors[i];
+            }
+            errorOf = function (p) { return errMap[p.x + "," + p.y]; };
+            trueDraw = function () {
+                const a = toScreen(x1, y1, canvas.width, canvas.height, scale);
+                const b = toScreen(x2, y2, canvas.width, canvas.height, scale);
+                ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+            };
+        } else {
+            const r = clamp($("error-radius").value, 1, 18);
+            algoName = algo === "midpoint-circle" ? "Midpoint Circle" : "Bresenham Circle";
+            const data = await getJSON("/api/circle?algo=" + (algo === "midpoint-circle" ? "midpoint" : "bresenham") + "&r=" + r);
+            res = { points: toPoints(data.points) };
+            const errMap = {};
+            for (let i = 0; i < data.points.length; i++) {
+                const key = data.points[i][0] + "," + data.points[i][1];
+                if (!(key in errMap)) errMap[key] = data.errors[i];
+            }
+            errorOf = function (p) { return errMap[p.x + "," + p.y]; };
+            trueDraw = function () {
+                ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(canvas.width / 2, canvas.height / 2, r * scale, 0, 2 * Math.PI);
+                ctx.stroke();
+            };
+        }
+    } catch (e) {
+        serverDown($("error-stats"));
+        return;
     }
 
     const uniq = uniquePoints(res.points);
@@ -277,6 +470,7 @@ $("error-draw").addEventListener("click", drawError);
 
 // ============================================================================
 // LEARN mode — step-by-step playback + table
+// (steps come from the Python server)
 // ============================================================================
 const learn = { algo: "dda-line", result: null, shown: -1, timer: null };
 
@@ -286,17 +480,22 @@ function learnInputs() {
     $("learn-circle-inputs").style.display = isCircle ? "" : "none";
 }
 
-function learnResult() {
+async function learnResult() {
     if (learn.algo === "dda-line") {
-        return ddaLine(clamp($("lx1").value, -15, 15), clamp($("ly1").value, -15, 15),
-                       clamp($("lx2").value, -15, 15), clamp($("ly2").value, -15, 15));
+        const data = await getJSON("/api/line?algo=dda&x1=" + clamp($("lx1").value, -15, 15) +
+            "&y1=" + clamp($("ly1").value, -15, 15) + "&x2=" + clamp($("lx2").value, -15, 15) +
+            "&y2=" + clamp($("ly2").value, -15, 15));
+        return { points: toPoints(data.points), steps: data.steps, xInc: data.x_inc, yInc: data.y_inc };
     }
     if (learn.algo === "bresenham-line") {
-        return bresenhamLine(clamp($("lx1").value, -15, 15), clamp($("ly1").value, -15, 15),
-                             clamp($("lx2").value, -15, 15), clamp($("ly2").value, -15, 15));
+        const data = await getJSON("/api/line?algo=bresenham&x1=" + clamp($("lx1").value, -15, 15) +
+            "&y1=" + clamp($("ly1").value, -15, 15) + "&x2=" + clamp($("lx2").value, -15, 15) +
+            "&y2=" + clamp($("ly2").value, -15, 15));
+        return { points: toPoints(data.points), steps: data.steps, xInc: null, yInc: null };
     }
     const r = clamp($("learn-radius").value, 1, 18);
-    return learn.algo === "midpoint-circle" ? midpointCircle(r) : bresenhamCircle(r);
+    const data = await getJSON("/api/circle?algo=" + (learn.algo === "midpoint-circle" ? "midpoint" : "bresenham") + "&r=" + r);
+    return { points: toPoints(data.points), steps: data.steps, xInc: null, yInc: null };
 }
 
 // One-line simple explanation for one step (shown under the canvas).
@@ -417,11 +616,16 @@ function learnReset() {
     $("learn-note").textContent = "Play চাপলে এখানে প্রতিটা step-এর সহজ ব্যাখ্যা আসবে।";
 }
 
-function loadLearn() {
+async function loadLearn() {
     learnPause();
     learn.algo = $("learn-algo").value;
     learnInputs();
-    learn.result = learnResult();
+    try {
+        learn.result = await learnResult();
+    } catch (e) {
+        serverDown($("learn-note"));
+        return;
+    }
     renderLearnTable();
     // show the first step right away, so the canvas is not empty
     learn.shown = -1;
