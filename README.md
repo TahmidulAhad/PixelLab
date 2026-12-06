@@ -2,23 +2,15 @@
 
 **DDA • Bresenham • Midpoint Circle — দিয়ে আর্ট, তুলনা আর শেখা**
 
-Computer Graphics (CG) ল্যাবের প্রজেক্ট। আমাদের ম্যাম যে তিনটা অ্যালগরিদম পড়িয়েছেন — **DDA, Bresenham, Midpoint Circle** — এই প্রজেক্টে সেই তিনটাই সরাসরি ব্যবহার করা হয়েছে।
+Computer Graphics (CG) ল্যাবের একটাই প্রজেক্ট। আমাদের ম্যাম যে তিনটা অ্যালগরিদম পড়িয়েছেন — **DDA, Bresenham, Midpoint Circle** — এই প্রজেক্টে সেই তিনটাই সরাসরি ব্যবহার করা হয়েছে।
 
-প্রজেক্টটা দুইভাবে চালানো যায়:
-- **Web** — `index.html` ব্রাউজারে খুললেই interactive interface চলবে (কোনো install লাগে না)।
-- **Python** — `python3 main.py` (matplotlib দিয়ে)। কোর্সের জন্য Python-ই আসল implementation — **Python কোডটাই reference, আর JavaScript কোডটা তার হুবহু অনুবাদ** (`algorithms.js` ↔ `algorithms.py`, `art.js` ↔ `art.py` — দুইটার ফলাফল একই)।
+প্রজেক্টের কোড Python-এ লেখা (`main.py`, `algorithms.py`, `art.py`)। আর একই প্রজেক্টের একটা interactive ডেমো পেজ আছে (`index.html`) — ব্রাউজারে খুললেই একই অ্যালগরিদম চোখের সামনে দেখা যায়। ডেমো পেজের JavaScript কোড Python কোডের হুবহু অনুবাদ (`algorithms.js` ↔ `algorithms.py`, `art.js` ↔ `art.py`) — দুইটার ফলাফল একই।
 
 ---
 
 ## চালানো কীভাবে?
 
-### উপায় ১ — Web (সবচেয়ে সহজ)
-
-1. এই ফোল্ডারটা কম্পিউটারে নামাও (fork / download)।
-2. `index.html` ফাইলটায় ডাবল ক্লিক করো — ব্রাউজারে খুলে যাবে।
-3. ব্যস! উপরে ৪টা মোড আছে: **Create, Compare, Error Lens, Learn**।
-
-### উপায় ২ — Python (কোর্সের জন্য)
+### (ক) Python — প্রজেক্টটা চালাও
 
 1. matplotlib install করো (একবারই লাগবে):
    ```
@@ -28,7 +20,11 @@ Computer Graphics (CG) ল্যাবের প্রজেক্ট। আম�
    ```
    python3 main.py
    ```
-3. মেনুতে ১–৪ চাপো — কোনো প্রশ্নের উত্তর না দিলে (শুধু Enter চাপলে) default মানটাই নেওয়া হবে।
+3. মেনুতে ১–৪ চাপো — কোনো প্রশ্নের উত্তর না দিলে (শুধু Enter চাপলে) default মানটাই নেওয়া হবে। ৪টা মোড আছে: **Create, Compare, Error Lens, Learn**।
+
+### (খ) ডেমো — ব্রাউজারে দেখো
+
+`index.html` ফাইলটায় ডাবল ক্লিক করো — ব্রাউজারে খুলে যাবে, কোনো install লাগে না। একই ৪টা মোড, বাটন দিয়ে চালানো যায়।
 
 ---
 
@@ -114,15 +110,15 @@ Computer Graphics (CG) ল্যাবের প্রজেক্ট। আম�
 
 | ফাইল | কী আছে |
 |---|---|
-| `index.html` | Web ভার্সনের পেজ — ৪টা মোড, canvas, বাটন, টেবিল |
-| `style.css` | Web পেজের সাজসজ্জা (হালকা থিম) |
-| `algorithms.js` | Web-এর তিনটা অ্যালগরিদম — `algorithms.py`-এর হুবহু অনুবাদ |
-| `art.js` | Web-এর আর্টের প্যাটার্ন — `art.py`-এর হুবহু অনুবাদ |
-| `app.js` | Web-এর বাটন আর মোডগুলোর কাজ |
-| `main.py` | Python ভার্সনের মেনু আর ৪টা মোড — এটাই চালাতে হয় (`python3 main.py`) |
-| `algorithms.py` | Python-এর তিনটা অ্যালগরিদম — DDA, Bresenham (লাইন + বৃত্ত), Midpoint Circle (এটাই reference) |
-| `art.py` | Python-এর আর্টের প্যাটার্ন (মান্ডালা, স্পাইরোগ্রাফ, তারা, ফুল) — শুধু অ্যালগরিদম দিয়েই আঁকে |
+| `main.py` | প্রজেক্টের মেনু আর ৪টা মোড — এটাই চালাতে হয় (`python3 main.py`) |
+| `algorithms.py` | তিনটা অ্যালগরিদম — DDA, Bresenham (লাইন + বৃত্ত), Midpoint Circle (এটাই reference) |
+| `art.py` | আর্টের প্যাটার্ন (মান্ডালা, স্পাইরোগ্রাফ, তারা, ফুল) — শুধু অ্যালগরিদম দিয়েই আঁকে |
 | `requirements.txt` | শুধু matplotlib |
+| `index.html` | প্রজেক্টের ডেমো পেজ — ব্রাউজারে খুললেই ৪টা মোড দেখা যায় |
+| `style.css` | ডেমো পেজের সাজসজ্জা (হালকা থিম) |
+| `algorithms.js` | ডেমো পেজের তিনটা অ্যালগরিদম — `algorithms.py`-এর হুবহু অনুবাদ |
+| `art.js` | ডেমো পেজের আর্টের প্যাটার্ন — `art.py`-এর হুবহু অনুবাদ |
+| `app.js` | ডেমো পেজের বাটন আর মোডগুলোর কাজ |
 | `python/` | ম্যামের ক্লাসের আসল ৪টা Python কোড (reference হিসেবে) |
 | `README.md` | এই ফাইল — প্রজেক্টের বোঝাপড়া |
 
@@ -159,4 +155,4 @@ Computer Graphics (CG) ল্যাবের প্রজেক্ট। আম�
 - `bresenham_line.py` — Bresenham লাইন (input দিয়ে)
 - `dda_line.py` — DDA লাইন (input দিয়ে)
 
-`algorithms.py` এই কোডগুলোরই হুবহু অনুবাদ — বৃত্ত দুইটার pixel Python-এর সঙ্গে পুরোপুরি মিলে যায়, আর Bresenham লাইনও আসল ক্ষেত্রে হুবহু মেলে (যাচাই করা হয়েছে)। আর `algorithms.js` হলো `algorithms.py`-এর হুবহু অনুবাদ — Web আর Python দুইটার ফলাফল এক।
+`algorithms.py` এই কোডগুলোরই হুবহু অনুবাদ — বৃত্ত দুইটার pixel Python-এর সঙ্গে পুরোপুরি মিলে যায়, আর Bresenham লাইনও আসল ক্ষেত্রে হুবহু মেলে (যাচাই করা হয়েছে)। আর `algorithms.js` হলো `algorithms.py`-এর হুবহু অনুবাদ — ডেমো পেজ আর Python কোডের ফলাফল এক।

@@ -107,10 +107,9 @@ def bresenham_line(x1, y1, x2, y2):
     x = x1
     y = y1
 
+    # ma'am's exact loop, with the p value of each step saved
     canon_points = [(x, y)]
-    canon_steps = [(0, x, y, p)]
-
-    step = 0
+    canon_p = [p]
     while x < x2:
         # p shown in the table is the value BEFORE the update —
         # the value that decided this step's move
@@ -123,28 +122,33 @@ def bresenham_line(x1, y1, x2, y2):
             y = y + 1
             p = p + 2 * dy - 2 * dx
 
-        step += 1
         canon_points.append((x, y))
-        canon_steps.append((step, x, y, p_before))
+        canon_p.append(p_before)
 
     # --- undo the flips, in reverse order ---
-    points = []
-    steps = []
-    for (cx, cy), (_, _, _, cp) in zip(canon_points, canon_steps):
+    # p travels with its pixel, so the table stays correct
+    rows = []
+    for i in range(len(canon_points)):
+        cx, cy = canon_points[i]
+        cp = canon_p[i]
         if y_flip:
             cy = -cy
         if steep:
             cx, cy = cy, cx
-        points.append((cx, cy))
-        steps.append((cx, cy, cp))
+        rows.append((cx, cy, cp))
 
     # if we swapped the ends, the list runs backwards — fix it
     if swapped:
-        points.reverse()
-        steps.reverse()
+        rows.reverse()
 
-    table = [(i, px, py, p) for i, ((px, py), (_, _, p)) in
-             enumerate(zip(points, steps))]
+    # split the rows into the pixel list and the step table
+    points = []
+    table = []
+    for i in range(len(rows)):
+        px, py, cp = rows[i]
+        points.append((px, py))
+        table.append((i, px, py, cp))
+
     return points, table
 
 

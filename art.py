@@ -41,7 +41,8 @@ def _draw_circle(cx, cy, radius, algo, points, breakdown):
         pts, _ = bresenham_circle(radius)
         breakdown["Bresenham circle"] += len(pts)
     # move the circle from the origin to its centre
-    points.extend([(x + cx, y + cy) for (x, y) in pts])
+    for (x, y) in pts:
+        points.append((x + cx, y + cy))
 
 
 def _empty_breakdown():
@@ -118,11 +119,15 @@ def star(points_count=5, radius=16, rotation=90,
     breakdown = _empty_breakdown()
 
     # outer points of the star
-    outer = [_polar(rotation + i * 360 / points_count, radius)
-             for i in range(points_count)]
+    outer = []
+    for i in range(points_count):
+        angle = rotation + i * 360 / points_count
+        outer.append(_polar(angle, radius))
     # inner points (halfway in, between the outer ones)
-    inner = [_polar(rotation + (i + 0.5) * 360 / points_count, radius // 2)
-             for i in range(points_count)]
+    inner = []
+    for i in range(points_count):
+        angle = rotation + (i + 0.5) * 360 / points_count
+        inner.append(_polar(angle, radius // 2))
 
     # lines from the centre to every outer point
     for (ex, ey) in outer:
